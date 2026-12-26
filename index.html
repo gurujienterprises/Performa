@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guruji Enterprises Invoice System</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; margin: 0; background: #f2f4f7; color: #222; }
+    .wrap { max-width: 1000px; margin: 20px auto; background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+    h1 { margin: 0; color: #1f3a5f; font-size: 26px; }
+    h3 { margin: 0 0 6px; color: #1f3a5f; font-size: 14px; }
+    label { font-size: 12px; color: #555; display: block; margin-bottom: 3px; }
+    input, select, textarea { width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th { background: #1f3a5f; color: #fff; padding: 8px; font-size: 13px; text-align: left; }
+    td { border: 1px solid #cfd6df; padding: 6px; font-size: 14px; }
+    table.head td { padding: 10px; vertical-align: top; line-height: 1.5; }
+    table.head input { margin-bottom: 4px; }
+    td input, td select { padding: 5px; }
+    .right { text-align: right; }
+    .center { text-align: center; }
+    .sm { font-size: 11px; color: #777; }
+    .add-row { display: flex; gap: 8px; margin-top: 16px; }
+    .add-row input { flex: 1; }
+    /* Item search dropdown */
+    .search-box { flex: 1; position: relative; }
+    #itemList { display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 50; max-height: 320px; overflow: auto; background: #fff; border: 1px solid #cfd6df; border-radius: 0 0 6px 6px; box-shadow: 0 6px 16px rgba(0,0,0,.15); }
+    #itemList .opt { padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 14px; }
+    #itemList .opt.on, #itemList .opt:hover { background: #e8eff8; }
+    #itemList .note { padding: 10px; color: #c0392b; font-size: 14px; }
+    button { padding: 9px 16px; border: 0; border-radius: 4px; cursor: pointer; font-size: 14px; }
+    .primary { background: #1f3a5f; color: #fff; }
+    .danger { background: #c0392b; color: #fff; padding: 4px 9px; }
+    .rem { font-weight: bold; color: #1f3a5f; }
+    /* Invoice save hone ke baad Remaining column hide */
+    .hide-rem .col-rem { display: none; }
+    .bottom { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; margin-top: 16px; }
+    .totals div { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: 14px; }
+    .totals input, .totals select { width: 110px; text-align: right; padding: 5px; }
+    .grand { font-size: 18px; font-weight: bold; border-top: 2px solid #1f3a5f; margin-top: 6px; padding-top: 8px !important; }
+    .words { font-size: 13px; margin-bottom: 14px; }
+    .foot { display: flex; justify-content: space-between; gap: 20px; margin-top: 20px; font-size: 12px; color: #555; }
+    .sign { text-align: right; padding-top: 30px; }
+    .actions { margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end; }
+    #msg { margin-top: 10px; font-size: 14px; text-align: right; }
+    .find { margin-top: 24px; padding-top: 14px; border-top: 1px dashed #bbb; }
+    .find .row { display: flex; gap: 8px; }
+    #findRes { margin-top: 8px; font-size: 14px; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+    .modal .box { background: #fff; border-radius: 8px; padding: 20px; width: 100%; max-width: 520px; max-height: 85vh; overflow: auto; }
+    .modal .person { border: 1px solid #cfd6df; border-radius: 4px; padding: 8px; margin-top: 8px; font-size: 13px; line-height: 1.4; white-space: pre-line; }
+    .modal .btns { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+    /* A4 portrait, margin 0 => browser ka header/footer (date, title, URL, page no.) print nahi hota */
+    @page { size: A4 portrait; margin: 0; }
+    @media print {
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      html, body { background: #fff; width: 210mm; }
+      .wrap { box-shadow: none; margin: 0; max-width: none; padding: 8mm 10mm; border-radius: 0; }
+      .no-print, .modal, .add-row, .danger, .col-del, .col-rem { display: none !important; }
+      .empty-print { display: none !important; }
+      input, select, textarea { border: none; padding: 0; background: transparent; appearance: none; -webkit-appearance: none; resize: none; }
+      input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+      input[type=date]::-webkit-calendar-picker-indicator { display: none; }
+      ::placeholder { color: transparent; }
+      label { margin-bottom: 1px; font-size: 11px; }
+      table.head input { margin-bottom: 0; }
+      h1 { font-size: 20px; }
+      td { padding: 4px; font-size: 12px; }
+      table.head td { padding: 6px; line-height: 1.35; }
+      .totals div { padding: 2px 0; font-size: 12px; }
+      .grand { font-size: 15px; }
+      .totals select { width: auto; max-width: 200px; text-align: right; }
+      .words { font-size: 12px; margin-bottom: 6px; }
+      .bottom { margin-top: 8px; }
+      .foot { margin-top: 10px; font-size: 11px; }
+      .sign { padding-top: 14px; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <table class="head">
+    <tr>
+      <td style="width:60%"><div id="company"></div></td>
+      <td style="width:40%">
+        <h1 style="text-align:right">PERFORMA INVOICE</h1>
+        <label>Invoice No</label><input id="invNo" readonly>
+        <label style="margin-top:6px">Date</label><input type="date" id="invDate" onchange="calcDue()">
+
+        <label style="margin-top:6px">Payment Type</label>
+        <select id="payType" onchange="onPayType()">
+          <option value="CASH">CASH</option>
+          <option value="CREDIT">Credit</option>
+        </select>
+        <div id="creditBox" style="display:none">
+          <label style="margin-top:6px">Credit Period (days)</label>
+          <input type="number" id="creditDays" min="1" value="" oninput="calcDue()">
+          <label style="margin-top:6px">Due Date</label>
+          <input type="date" id="dueDate" readonly style="font-weight:bold;color:#c0392b">
+        </div>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="2">
+        <h3>Billed To <span id="custMsg" class="sm"></span></h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <input id="custName" list="nameList" placeholder="Customer name (existing customers auto-fill)" onchange="lookupByName()" autocomplete="off">
+          <input id="custPhone" list="phoneList" placeholder="Phone (existing customers auto-fill)" onchange="lookupCustomer()" autocomplete="off">
+          <input id="custGstin" placeholder="Customer GSTIN (optional)">
+          <textarea id="custAddress" rows="2" placeholder="Customer address" style="grid-column:1 / span 2"></textarea>
+          <select id="custState"><option value="">Select State</option></select>
+          <input id="custPin" placeholder="Pincode" maxlength="6" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'')">
+          <datalist id="nameList"></datalist>
+          <datalist id="phoneList"></datalist>
+        </div>
+      </td>
+    </tr>
+  </table>
+
+  <div class="add-row no-print">
+    <div class="search-box">
+      <input id="itemSearch" placeholder="Type item name or SKU, or scan barcode" autocomplete="off" autofocus>
+      <div id="itemList"></div>
+    </div>
+    <button class="primary" onclick="addFromSearch()">+ Add Item</button>
+    <button class="primary" onclick="startScan()">📷 Camera Scan</button>
+  </div>
+
+  <table id="tbl">
+    <thead>
+      <tr>
+        <th class="center">#</th><th>Description</th><th class="center">SKU Code</th>
+        <th class="right">Qty</th><th class="right">Rate</th>
+        <th class="center col-rem">Remaining</th><th class="right">Amount</th><th class="col-del"></th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <div class="bottom">
+    <div>
+      <div class="words"><b>Amount in words:</b><br><span id="words">Rupees Zero Only</span></div>
+    </div>
+    <div class="totals">
+      <div><span>Total Quantity</span><span id="totalQty">0</span></div>
+      <div><span>Subtotal</span><span id="subtotal">0.00</span></div>
+      <div id="discPctRow"><span>Discount %</span><input type="number" id="discountPct" value="" min="0" max="100" step="any" oninput="calc()"></div>
+      <div id="discAmtRow"><span>Discount Amount</span><span id="discAmt">0.00</span></div>
+      <div><span>Taxable Amount</span><span id="taxable">0.00</span></div>
+      <div><span>GST %</span><input type="number" id="taxPct" value="" min="0" oninput="calc()"></div>
+      <div><span>Tax type</span>
+        <select id="taxType" onchange="calc()">
+          <option value="CGST_SGST">CGST + SGST (Delhi / same state)</option>
+          <option value="IGST">IGST (other state)</option>
+        </select>
+      </div>
+      <div id="taxLines" style="display:block"></div>
+      <div id="transportRow"><span>Transportation Charge</span><input type="number" id="transport" value="" min="0" step="any" placeholder="Optional" oninput="calc()"></div>
+      <div id="roundRow" class="empty-print"><span>Round Off</span><span id="roundOff">0.00</span></div>
+      <div class="grand"><span>Grand Total</span><span id="grand">0.00</span></div>
+      <div id="outstandingRow"><span>Outstanding</span><input type="number" id="outstanding" value="" min="0" step="any" placeholder="Optional" oninput="calc()"></div>
+      <div id="payableRow" class="grand"><span>Total Payable</span><span id="payable">0.00</span></div>
+    </div>
+  </div>
+
+  <div id="notesBox" style="margin-top:16px">
+    <label>Notes</label><textarea id="notes" rows="2"></textarea>
+  </div>
+
+  <div id="bankBox"></div>
+
+  <div class="foot">
+    <div><b>Terms &amp; Conditions</b><br><span id="terms"></span></div>
+    <div class="sign">_______________________<br>Authorised Signatory<br><b id="signName" style="color:#000"></b></div>
+  </div>
+
+  <div class="sm" style="text-align:center;margin-top:16px;border-top:1px solid #ccc;padding-top:8px" id="footAddr"></div>
+
+  <div class="actions no-print">
+    <button onclick="resetForm()">New</button>
+    <button onclick="window.print()">Print</button>
+    <button class="primary" id="saveBtn" onclick="save()">Save Invoice</button>
+  </div>
+  <div id="msg" class="no-print"></div>
+
+  <div class="find no-print">
+    <label>Find a saved invoice (invoice no. or customer name)</label>
+    <div class="row">
+      <input id="findQ" placeholder="e.g. PI-0003 or customer name">
+      <button class="primary" onclick="findInv()">Find</button>
+    </div>
+    <div id="findRes"></div>
+  </div>
+
+</div>
+
+<div class="no-print" id="scanPanel" style="display:none;position:fixed;inset:0;background:#fff;z-index:90;padding:12px;text-align:center;overflow:auto">
+  <div id="scanBox" style="max-width:500px;margin:0 auto"></div>
+  <div id="scanStatus" style="font-size:18px;font-weight:bold;margin:14px 0"></div>
+  <button class="primary" onclick="stopScan()">Done</button>
+</div>
+
+<div class="modal" id="modal">
+  <div class="box">
+    <h3 id="modalTitle"></h3>
+    <div id="modalBody"></div>
+    <div class="btns" id="modalBtns"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+  // ---------------- connection to Apps Script when this page is opened from GitHub ----------------
+  // >>> Deploy > Manage deployments wala /exec URL yahan hona chahiye <<<
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzp5x0ilU13d8x1p3_Cu2dhURO97hsuzdk6V84ozkghRMvYAZCfL1fFbUSZLOAGcJAT/exec';
+
+  async function apiCall(fn, args) {
+    let key = localStorage.getItem('appKey');
+    if (!key) {
+      key = prompt('Enter invoice app password') || '';
+      localStorage.setItem('appKey', key);
+    }
+    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ key: key, fn: fn, args: args }) });
+    const out = await res.json();
+    if (out.error) {
+      if (out.error === 'Wrong password') localStorage.removeItem('appKey');
+      throw new Error(out.error + (out.error === 'Wrong password' ? '. Refresh the page.' : ''));
+    }
+    return out.result;
+  }
+
+  function makeRunner(ok, fail) {
+    return new Proxy({}, { get: (_, name) => {
+      if (name === 'withSuccessHandler') return f => makeRunner(f, fail);
+      if (name === 'withFailureHandler') return f => makeRunner(ok, f);
+      return (...args) => apiCall(name, args).then(r => ok && ok(r), e => (fail || showErr)(e));
+    } });
+  }
+
+  if (!window.google || !window.google.script) {
+    window.google = { script: { get run() { return makeRunner(); } } };
+  }
+
+  let ITEMS = [];
+  let lines = [];
+  let pinApproved = '';   // once "Yes, add" is clicked in the pincode popup, do not ask again
+
+  const STATES = [
+    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana',
+    'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur',
+    'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana',
+    'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
+    'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi',
+    'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry'
+  ];
+
+  window.onload = function () {
+    document.getElementById('invDate').valueAsDate = new Date();
+
+    google.script.run.withSuccessHandler(function (c) {
+      document.getElementById('company').innerHTML = (c.bannerUri
+        // >>> SCREEN LOGO SIZE: change height / width here to make the logo smaller or bigger <<<
+        ? '<img src="' + c.bannerUri + '" style="height:80px;width:330px;object-fit:contain;display:block;margin-bottom:6px" onerror="this.style.display=\'none\'">'
+        : '') +
+        '<b style="font-size:16px;color:#000">' + c.name + '</b>' +
+        '<div class="sm" style="margin-top:4px">' + c.address + '<br>GSTIN: ' + c.gstin + '</div>';
+      document.getElementById('footAddr').innerHTML =
+        '<b style="color:#000">' + c.name + '</b> | GSTIN: ' + c.gstin + '<br>' + c.address + '<br>Phone: ' + c.phone;
+      document.getElementById('terms').innerHTML = c.terms.map((t, i) => (i + 1) + '. ' + t).join('<br>');
+      document.getElementById('signName').textContent = c.name;
+      document.getElementById('bankBox').innerHTML = bankHtml(c);
+      render();
+    }).getCompany();
+
+    document.getElementById('custState').innerHTML += STATES.map(s => '<option>' + s + '</option>').join('');
+
+    loadItems();
+    loadCustomers();
+    refreshInvNo();
+
+    document.getElementById('itemSearch').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); addFromSearch(); }
+    });
+  };
+
+  function bankHtml(c) {
+    const b = c.bank || {};
+    const rows = [['Account Name', b.accountName], ['Bank', b.bankName], ['A/c No.', b.accountNo],
+                  ['IFSC', b.ifsc], ['Branch', b.branch], ['UPI ID', b.upi]]
+      .filter(r => r[1] && String(r[1]).trim() !== '');
+    if (!rows.length && !c.qrUri) return '';
+    return '<div style="display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin-top:20px;font-size:12px;color:#333;border-top:1px dashed #bbb;padding-top:12px">' +
+      '<div><b>Bank Details</b><br>' + rows.map(r => r[0] + ': <b>' + r[1] + '</b>').join('<br>') + '</div>' +
+      (c.qrUri ? '<div style="text-align:center"><img src="' + c.qrUri + '" style="height:100px;width:100px"><br><span class="sm">Scan to pay</span></div>' : '') +
+      '</div>';
+  }
+
+  // Fits the content on 1 A4 page before printing (slightly smaller when there are many items)
+  function fitPrint() {
+    const wrap = document.querySelector('.wrap');
+    const rows = Math.max(lines.length, 1);
+    const hasNotes = document.getElementById('notes').value.trim() ? 100 : 0;
+    const hasCredit = document.getElementById('payType').value === 'CREDIT' ? 120 : 0;
+    const z = Math.max(0.5, Math.min(1, 975 / (890 + rows * 38 + hasNotes + hasCredit)));
+    wrap.style.zoom = z;
+    wrap.style.width = (100 / z) + '%';
+    document.getElementById('notesBox').classList.toggle('empty-print', !document.getElementById('notes').value.trim());
+    document.getElementById('custState').classList.toggle('empty-print', !document.getElementById('custState').value);
+  }
+  function unfitPrint() {
+    const wrap = document.querySelector('.wrap');
+    wrap.style.zoom = '';
+    wrap.style.width = '';
+    document.getElementById('notesBox').classList.remove('empty-print');
+    document.getElementById('custState').classList.remove('empty-print');
+  }
+  window.addEventListener('beforeprint', fitPrint);
+  window.addEventListener('afterprint', unfitPrint);
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  function onPayType() {
+    const credit = document.getElementById('payType').value === 'CREDIT';
+    document.getElementById('creditBox').style.display = credit ? 'block' : 'none';
+    if (!credit) document.getElementById('creditDays').value = '';
+    calcDue();
+  }
+
+  function calcDue() {
+    const credit = document.getElementById('payType').value === 'CREDIT';
+    const days = +document.getElementById('creditDays').value || 0;
+    const d = document.getElementById('invDate').value;
+    const out = document.getElementById('dueDate');
+    if (!credit || !d || days <= 0) { out.value = ''; return; }
+    const dt = new Date(d + 'T00:00:00');
+    dt.setDate(dt.getDate() + days);
+    out.value = dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate());
+  }
+
+  function remText(v) { return (v === '' || v === null || v === undefined) ? '-' : v; }
+
+  function loadItems() {
+    google.script.run.withSuccessHandler(function (items) {
+      ITEMS = items;
+      lines.forEach(l => {
+        const f = ITEMS.find(i => i.sku === l.sku);
+        if (f) l.remaining = f.remaining;
+      });
+      render();
+    }).withFailureHandler(showErr).getItems();
+  }
+
+  // ---------------- customer lookup (invoice_Details + invoices sheets) ----------------
+  function val(id) { return document.getElementById(id).value.trim(); }
+  function phoneKey(p) { const d = String(p || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; }
+  function custMessage(text, color) {
+    const m = document.getElementById('custMsg');
+    m.style.color = color || '#777';
+    m.textContent = text;
+  }
+
+  // Suggestions while typing name / phone
+  function loadCustomers() {
+    google.script.run.withSuccessHandler(function (list) {
+      fillList('nameList', list, c => c.name, c => c.phone);
+      fillList('phoneList', list.filter(c => c.phone), c => c.phone, c => c.name);
+    }).withFailureHandler(showErr).getCustomers();
+  }
+
+  function fillList(id, list, value, label) {
+    const dl = document.getElementById(id);
+    dl.innerHTML = '';
+    list.forEach(c => {
+      const o = document.createElement('option');
+      o.value = value(c);
+      o.label = label(c) || '';
+      dl.appendChild(o);
+    });
+  }
+
+  // Address + State + Pincode  ->  one line (for the sheet and PDF)
+  function mergeAddress(line, state, pin) {
+    let base = String(line || '').trim();
+    const trim = () => { base = base.replace(/[\s,\-]+$/, ''); };
+    trim();
+    if (pin && base.slice(-pin.length) === pin) { base = base.slice(0, -pin.length); trim(); }
+    if (state) {
+      const parts = base.split(',');
+      if (parts[parts.length - 1].trim().toLowerCase() === state.toLowerCase()) { parts.pop(); base = parts.join(','); trim(); }
+    }
+    let out = [base, state].filter(Boolean).join(', ');
+    if (pin) out = out ? out + ' - ' + pin : pin;
+    return out;
+  }
+
+  // Merged address from the sheet  ->  back to Address, State, Pincode
+  function splitAddress(full) {
+    let line = String(full || '').trim(), state = '', pin = '';
+    const m = line.match(/(^|[\s,\-])([1-9]\d{5})$/);
+    if (m) { pin = m[2]; line = line.slice(0, -6).replace(/[\s,\-]+$/, ''); }
+    const parts = line.split(',');
+    const last = parts[parts.length - 1].trim().toLowerCase();
+    const found = STATES.find(s => s.toLowerCase() === last);
+    if (found) { state = found; parts.pop(); line = parts.join(',').trim(); }
+    return { line: line, state: state, pin: pin };
+  }
+
+  function fillCustomer(c) {
+    const a = splitAddress(c.address);
+    document.getElementById('custName').value = c.name || '';
+    document.getElementById('custPhone').value = c.phone || '';
+    document.getElementById('custGstin').value = c.gstin || '';
+    document.getElementById('custAddress').value = a.line;
+    document.getElementById('custState').value = a.state;
+    document.getElementById('custPin').value = a.pin;
+    custMessage('- existing customer found, details filled', 'green');
+  }
+
+  function lookupCustomer() {
+    const phone = val('custPhone');
+    custMessage('');
+    if (!phoneKey(phone)) return;
+    google.script.run.withSuccessHandler(function (c) {
+      if (val('custPhone') !== phone) return;   // the number changed in the meantime
+      if (c) fillCustomer(c);
+      else custMessage('- new customer');
+    }).withFailureHandler(showErr).findCustomer(phone);
+  }
+
+  function lookupByName() {
+    const name = val('custName');
+    custMessage('');
+    if (!name) return;
+    google.script.run.withSuccessHandler(function (list) {
+      if (val('custName') !== name) return;
+      if (!list.length) { custMessage('- new customer'); return; }
+      const key = phoneKey(val('custPhone'));
+      if (key) {   // phone is already filled: use only the customer with that phone
+        const c = list.find(x => phoneKey(x.phone) === key);
+        if (!c) custMessage('- a customer with this name is saved with a different phone, treating as a new customer', '#b26a00');
+        else if (!val('custAddress')) fillCustomer(c);
+        return;
+      }
+      if (list.length === 1) { fillCustomer(list[0]); return; }
+      showModal('There are ' + list.length + ' customers named "' + name + '". Which one?',
+        list.map(c => ({ text: personText(c), pick: () => fillCustomer(c) })),
+        [{ label: 'New customer', action: () => custMessage('- new customer') }]);
+    }).withFailureHandler(showErr).findCustomersByName(name);
+  }
+
+  // ---------------- popup ----------------
+  function personText(c) {
+    return [c.name, c.phone ? 'Phone: ' + c.phone : '', c.address].filter(Boolean).join('\n');
+  }
+
+  function showModal(title, people, buttons) {
+    document.getElementById('modalTitle').textContent = title;
+    const body = document.getElementById('modalBody');
+    body.innerHTML = '';
+    people.forEach(p => {
+      const d = document.createElement('div');
+      d.className = 'person';
+      d.textContent = p.text;
+      if (p.pick) { d.style.cursor = 'pointer'; d.onclick = () => { closeModal(); p.pick(); }; }
+      body.appendChild(d);
+    });
+    const bar = document.getElementById('modalBtns');
+    bar.innerHTML = '';
+    buttons.forEach(b => {
+      const el = document.createElement('button');
+      el.textContent = b.label;
+      if (b.primary) el.className = 'primary';
+      el.onclick = () => { closeModal(); b.action(); };
+      bar.appendChild(el);
+    });
+    document.getElementById('modal').style.display = 'flex';
+  }
+
+  function closeModal() { document.getElementById('modal').style.display = 'none'; }
+
+  function refreshInvNo() {
+    google.script.run.withSuccessHandler(no => document.getElementById('invNo').value = no).getNextInvoiceNo();
+  }
+
+  // ---------------- item search / barcode add ----------------
+  let hits = [], hitAt = -1;
+
+  function codeKey(v) { return String(v === undefined || v === null ? '' : v).trim().toLowerCase(); }
+
+  function itemLabel(i) {
+    return [i.sku, i.options.join(' / '), '₹' + fmt(i.price), 'Remaining: ' + remText(i.remaining)]
+      .filter(Boolean).join('  |  ');
+  }
+
+  // Poora barcode / SKU / naam match
+  function exactItems(text) {
+    const key = codeKey(text);
+    if (!key) return [];
+    const byCode = ITEMS.find(i => codeKey(i.barcode) === key) || ITEMS.find(i => codeKey(i.sku) === key);
+    return byCode ? [byCode] : ITEMS.filter(i => codeKey(i.item) === key);
+  }
+
+  // Aadha naam bhi chalega, shabd kisi bhi order mein
+  function findItems(text) {
+    const words = codeKey(text).split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const q = words.join(' ');
+    const rank = i => {
+      const n = codeKey(i.item), s = codeKey(i.sku);
+      return (n === q || s === q) ? 0 : (n.startsWith(q) || s.startsWith(q)) ? 1 : 2;
+    };
+    return ITEMS.filter(i => {
+      const all = [i.item, i.sku, i.barcode, i.category].concat(i.options).join(' ').toLowerCase();
+      return words.every(w => all.includes(w));
+    }).sort((a, b) => rank(a) - rank(b));
+  }
+
+  // Same item again => Qty + 1
+  function addItem(found) {
+    // after Save, do not add to the old invoice by mistake
+    if (document.getElementById('tbl').classList.contains('hide-rem')) {
+      return { ok: false, text: 'Invoice already saved. Press New first.' };
+    }
+    let line = lines.find(l => l.sku === found.sku && l.item === found.item);
+    if (line) {
+      line.qty = (Number(line.qty) || 0) + 1;
+    } else {
+      line = {
+        sku: found.sku, item: found.item, category: found.category, hsn: found.hsn || '',
+        options: [], option: '', price: found.price, qty: 1, remaining: found.remaining
+      };
+      lines.push(line);
+    }
+    render();
+    return { ok: true, text: found.item + '  |  Qty ' + line.qty };
+  }
+
+  function showHits(list, at, note) {
+    hits = list.slice(0, 30);
+    hitAt = at === undefined ? -1 : at;
+    const box = document.getElementById('itemList');
+    box.innerHTML = '';
+    hits.forEach((it, n) => {
+      const d = document.createElement('div');
+      d.className = 'opt' + (n === hitAt ? ' on' : '');
+      const name = document.createElement('b');
+      name.textContent = it.item;
+      const info = document.createElement('div');
+      info.className = 'sm';
+      info.textContent = itemLabel(it);
+      d.append(name, info);
+      d.onclick = () => finishAdd(it);
+      box.appendChild(d);
+    });
+    if (!hits.length && note) {
+      const d = document.createElement('div');
+      d.className = 'note';
+      d.textContent = note;
+      box.appendChild(d);
+    }
+    box.style.display = box.children.length ? 'block' : 'none';
+  }
+
+  function finishAdd(item) {
+    const res = addItem(item);
+    const m = document.getElementById('msg');
+    m.style.color = res.ok ? 'green' : 'red';
+    m.textContent = res.text;
+    const box = document.getElementById('itemSearch');
+    box.value = '';
+    showHits([]);
+    box.focus();
+  }
+
+  // Enter / Add button. USB scanner bhi code type karke Enter dabata hai
+  function addFromSearch() {
+    const box = document.getElementById('itemSearch');
+    const text = box.value.trim();
+    if (!text) { box.focus(); return; }
+    if (!ITEMS.length) { showHits([], -1, 'Items are still loading, try again'); return; }
+    if (hitAt >= 0 && hits[hitAt]) { finishAdd(hits[hitAt]); return; }
+    const exact = exactItems(text);
+    if (exact.length === 1) { finishAdd(exact[0]); return; }
+    // poora match nahi: list dikhao, galat item apne aap add na ho
+    box.focus();
+    box.select();
+    showHits(exact.length ? exact : findItems(text), 0, 'Item not found: ' + text);
+  }
+
+  (function () {
+    const box = document.getElementById('itemSearch');
+    box.addEventListener('input', () =>
+      showHits(findItems(box.value), -1, box.value.trim() && ITEMS.length ? 'No item found' : ''));
+    box.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { showHits([]); return; }
+      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !hits.length) return;
+      e.preventDefault();
+      hitAt = e.key === 'ArrowDown' ? Math.min(hitAt + 1, hits.length - 1) : Math.max(hitAt - 1, 0);
+      const opts = document.querySelectorAll('#itemList .opt');
+      opts.forEach((o, n) => o.classList.toggle('on', n === hitAt));
+      opts[hitAt].scrollIntoView({ block: 'nearest' });
+    });
+    box.addEventListener('blur', () => showHits([]));
+    document.getElementById('itemList').addEventListener('mousedown', e => e.preventDefault());
+  })();
+
+  // ---------------- live camera scan (same page) ----------------
+  let scanner = null, lastCode = '', lastSeen = 0, audio = null;
+
+  function scanStatus(text, color) {
+    const s = document.getElementById('scanStatus');
+    s.textContent = text;
+    s.style.color = color || '#555';
+  }
+
+  function beep() {
+    try {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.connect(g); g.connect(audio.destination);
+      o.frequency.value = 1100; g.gain.value = 0.2;
+      o.start(); o.stop(audio.currentTime + 0.1);
+    } catch (e) { /* sound optional */ }
+  }
+
+  function scanDone(item) {
+    const res = addItem(item);
+    scanStatus(res.text, res.ok ? 'green' : 'red');
+    if (!res.ok) return;
+    beep();
+    if (navigator.vibrate) navigator.vibrate(100);
+  }
+
+  function onScan(code) {
+    const now = Date.now();
+    const repeat = code === lastCode && now - lastSeen < 1500;   // same barcode still in view
+    lastCode = code; lastSeen = now;
+    if (repeat || document.getElementById('modal').style.display === 'flex') return;
+    if (!ITEMS.length) { scanStatus('Items are still loading, scan again', 'red'); return; }
+    const found = exactItems(code);
+    if (!found.length) { scanStatus('Item not found: ' + code, 'red'); return; }
+    if (found.length === 1) { scanDone(found[0]); return; }
+    // ek naam ke kai size / option: user se poochho
+    showModal('Which "' + code + '"?',
+      found.map(i => ({ text: i.item + '\n' + itemLabel(i), pick: () => scanDone(i) })),
+      [{ label: 'Cancel', action: () => {} }]);
+  }
+
+  function startScan() {
+    if (scanner) return;
+    document.getElementById('scanPanel').style.display = 'block';
+    if (!window.Html5Qrcode) { scanStatus('Scanner did not load. Check internet and refresh.', 'red'); return; }
+    scanStatus('Point the camera at a barcode');
+    lastCode = '';
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no sound */ }
+    scanner = new Html5Qrcode('scanBox');
+    scanner.starting = scanner.start({ facingMode: 'environment' }, {
+      fps: 15,
+      qrbox: (w, h) => ({ width: Math.floor(w * 0.9), height: Math.floor(h * 0.5) }),
+      videoConstraints: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+    }, onScan).catch(err => scanStatus('Camera did not start: ' + err, 'red'));
+  }
+
+  async function stopScan() {
+    const s = scanner;
+    if (s) {
+      await s.starting;
+      try { await s.stop(); s.clear(); } catch (e) { /* camera never started */ }
+      scanner = null;
+    }
+    document.getElementById('scanPanel').style.display = 'none';
+  }
+
+  // Columns: # | Description | SKU Code | Qty | Rate | Remaining | Amount | x
+  function render() {
+    const tb = document.querySelector('#tbl tbody');
+    tb.innerHTML = lines.map((l, i) => {
+      return '<tr>' +
+        '<td class="center">' + (i + 1) + '</td>' +
+        '<td><b>' + l.item + '</b></td>' +
+        '<td class="center">' + l.sku + '</td>' +
+        '<td class="right"><input type="number" class="right" value="' + (l.qty || '') + '" min="1" oninput="lines[' + i + '].qty=+this.value;calc()"></td>' +
+        '<td class="right"><input type="number" class="right" value="' + (l.price || '') + '" min="0" oninput="lines[' + i + '].price=+this.value;calc()"></td>' +
+        '<td class="center col-rem rem">' + remText(l.remaining) + '</td>' +
+        '<td class="right" id="amt' + i + '">' + fmt((Number(l.price) || 0) * (Number(l.qty) || 0)) + '</td>' +
+        '<td class="col-del"><button class="danger" onclick="lines.splice(' + i + ',1);render()">x</button></td>' +
+        '</tr>';
+    }).join('');
+    calc();
+  }
+
+  function r2(x) { return Math.round(x * 100) / 100; }
+
+  function calc() {
+    let sub = 0, qtyTotal = 0;
+    lines.forEach((l, i) => {
+      const a = (Number(l.price) || 0) * (Number(l.qty) || 0);
+      sub += a;
+      qtyTotal += Number(l.qty) || 0;
+      const c = document.getElementById('amt' + i);
+      if (c) c.textContent = fmt(a);
+    });
+    const dpct = Math.min(Math.max(+document.getElementById('discountPct').value || 0, 0), 100);   // blank = 0
+    const disc = r2(sub * dpct / 100);
+    const pct = +document.getElementById('taxPct').value || 0;      // blank = 0
+    const type = document.getElementById('taxType').value;
+    const transport = r2(Math.max(+document.getElementById('transport').value || 0, 0));     // blank = 0
+    const outstanding = r2(Math.max(+document.getElementById('outstanding').value || 0, 0)); // blank = 0
+    const taxable = Math.max(sub - disc, 0);
+    const tax = r2(taxable * pct / 100);
+    const exact = r2(taxable + tax + transport);   // transport tax ke baad judta hai
+    const grand = Math.round(exact);              // poore rupaye mein round (.50 se upar = upar)
+    const roundOff = r2(grand - exact);           // + ya - adjustment
+
+    let html;
+    if (type === 'IGST') {
+      html = '<div><span>IGST (' + pct + '%)</span><span>' + fmt(tax) + '</span></div>';
+    } else {
+      const half = r2(tax / 2);
+      html = '<div><span>CGST (' + (pct / 2) + '%)</span><span>' + fmt(half) + '</span></div>' +
+             '<div><span>SGST (' + (pct / 2) + '%)</span><span>' + fmt(r2(tax - half)) + '</span></div>';
+    }
+    document.getElementById('taxLines').innerHTML = html;
+    document.getElementById('totalQty').textContent = qtyTotal;
+    document.getElementById('subtotal').textContent = fmt(sub);
+    document.getElementById('discAmt').textContent = fmt(disc);
+    // Discount rows print mein sirf tab dikhein jab discount ho
+    ['discPctRow', 'discAmtRow'].forEach(id =>
+      document.getElementById(id).classList.toggle('empty-print', !(disc > 0)));
+    document.getElementById('taxable').textContent = fmt(taxable);
+    // Round Off screen par dikhta hai, lekin print mein hamesha hidden (HTML mein class="empty-print")
+    document.getElementById('roundOff').textContent = (roundOff < 0 ? '- ' : '+ ') + fmt(Math.abs(roundOff));
+    document.getElementById('grand').textContent = fmt(grand);
+    const payable = r2(grand + outstanding);
+    document.getElementById('payable').textContent = fmt(payable);
+    document.getElementById('payableRow').style.display = outstanding > 0 ? '' : 'none';
+    // Khali ho to print mein nahi dikhega
+    document.getElementById('transportRow').classList.toggle('empty-print', !(transport > 0));
+    document.getElementById('outstandingRow').classList.toggle('empty-print', !(outstanding > 0));
+    document.getElementById('words').textContent = inWords(payable);
+    return { sub: sub, disc: disc, dpct: dpct, pct: pct, type: type, tax: tax, grand: grand, round: roundOff, transport: transport, outstanding: outstanding };
+  }
+
+  function fmt(n) {
+    const s = (Number(n) || 0).toFixed(2).split('.');
+    let i = s[0], neg = false;
+    if (i[0] === '-') { neg = true; i = i.slice(1); }
+    let rest = i.slice(0, -3), last = i.slice(-3);
+    if (rest) rest = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + (rest ? rest + ',' : '') + last + '.' + s[1];
+  }
+
+  function inWords(num) {
+    const a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
+      'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const two = n => n < 20 ? a[n] : b[Math.floor(n / 10)] + (n % 10 ? ' ' + a[n % 10] : '');
+    const three = n => (n >= 100 ? a[Math.floor(n / 100)] + ' Hundred' + (n % 100 ? ' ' : '') : '') + (n % 100 ? two(n % 100) : '');
+    const w = n => {
+      if (n === 0) return 'Zero';
+      const p = [];
+      const cr = Math.floor(n / 1e7), lk = Math.floor(n / 1e5) % 100, th = Math.floor(n / 1e3) % 100, rest = n % 1000;
+      if (cr) p.push(three(cr) + ' Crore');
+      if (lk) p.push(two(lk) + ' Lakh');
+      if (th) p.push(two(th) + ' Thousand');
+      if (rest) p.push(three(rest));
+      return p.join(' ');
+    };
+    const total = Math.round((Number(num) || 0) * 100);
+    const rupees = Math.floor(total / 100), paise = total % 100;
+    return 'Rupees ' + w(rupees) + (paise ? ' and ' + w(paise) + ' Paise' : '') + ' Only';
+  }
+
+  function save() {
+    if (!lines.length) { showErr({ message: 'Add at least one item' }); return; }
+    if (lines.some(l => !(Number(l.qty) > 0))) { showErr({ message: 'Enter quantity for all items' }); return; }
+    if (!document.getElementById('custName').value.trim()) { showErr({ message: 'Enter customer name' }); return; }
+    const credit = document.getElementById('payType').value === 'CREDIT';
+    const days = +document.getElementById('creditDays').value || 0;
+    if (credit && days <= 0) { showErr({ message: 'Enter credit period (days)' }); return; }
+    const pin = val('custPin');
+    if (pin && !/^[1-9]\d{5}$/.test(pin)) { showErr({ message: 'Pincode must be 6 digits' }); return; }
+    calcDue();
+    const t = calc();
+    const inv = {
+      date: document.getElementById('invDate').value,
+      customerName: document.getElementById('custName').value,
+      phone: document.getElementById('custPhone').value,
+      customerGstin: document.getElementById('custGstin').value,
+      customerAddress: mergeAddress(val('custAddress'), val('custState'), pin),
+      paymentType: credit ? 'CREDIT' : 'CASH',
+      creditDays: credit ? days : '',
+      dueDate: credit ? document.getElementById('dueDate').value : '',
+      taxType: t.type,
+      subtotal: t.sub,
+      discount: t.disc,
+      discountPercent: t.dpct,
+      taxPercent: t.pct,
+      taxAmount: t.tax,
+      roundOff: t.round,
+      grandTotal: t.grand,          // poore rupaye (rounded)
+      transportCharge: t.transport || '',
+      outstanding: t.outstanding || '',
+      notes: document.getElementById('notes').value,
+      items: lines.map(l => ({
+        sku: l.sku, item: l.item, option: l.option, category: l.category, hsn: l.hsn || '',
+        price: Number(l.price) || 0, qty: Number(l.qty) || 0, amount: (Number(l.price) || 0) * (Number(l.qty) || 0)
+      }))
+    };
+    confirmPincode(inv, pin);
+  }
+
+  // If another customer already exists on the same pincode, ask first whether to add this one
+  function confirmPincode(inv, pin) {
+    const key = [pin, inv.customerName.trim().toLowerCase(), phoneKey(inv.phone)].join('|');
+    if (!pin || pinApproved === key) { doSave(inv); return; }
+    setSaving(true, 'Checking...');
+    document.getElementById('msg').textContent = '';
+    google.script.run.withSuccessHandler(function (others) {
+      if (!others.length) { doSave(inv); return; }
+      showModal('Pincode ' + pin + ' already has ' + others.length + (others.length > 1 ? ' customers' : ' customer') + '. Do you want to add "' + inv.customerName.trim() + '"?',
+        others.map(c => ({ text: personText(c) })),
+        [
+          { label: 'No', action: () => { setSaving(false); showErr({ message: 'Customer not added, invoice not saved' }); } },
+          { label: 'Yes, add', primary: true, action: () => { pinApproved = key; doSave(inv); } }
+        ]);
+    }).withFailureHandler(function (e) {
+      setSaving(false);
+      showErr(e);
+    }).checkPincode(pin, inv.customerName, inv.phone);
+  }
+
+  function setSaving(busy, text) {
+    const btn = document.getElementById('saveBtn');
+    btn.disabled = busy;
+    btn.textContent = busy ? text : 'Save Invoice';
+  }
+
+  function doSave(inv) {
+    setSaving(true, 'Saving...');
+    google.script.run.withSuccessHandler(function (res) {
+      setSaving(false);
+      // Invoice generate hone ke baad Remaining column hide (screen + print)
+      document.getElementById('tbl').classList.add('hide-rem');
+      document.getElementById('invNo').value = res.invoiceNo;
+      const m = document.getElementById('msg');
+      m.style.color = 'green';
+      m.innerHTML = 'Saved as ' + res.invoiceNo + ' &nbsp;|&nbsp; <a href="' + res.pdfUrl + '" target="_blank">Open PDF</a> (Out Quantity updated in data sheet)';
+      loadItems();
+      loadCustomers();
+    }).withFailureHandler(function (e) {
+      setSaving(false);
+      showErr(e);
+    }).saveInvoice(inv);
+  }
+
+  function findInv() {
+    const q = document.getElementById('findQ').value;
+    if (!q.trim()) return;
+    google.script.run.withSuccessHandler(function (list) {
+      document.getElementById('findRes').innerHTML = list.length
+        ? list.map(r => r.invoiceNo + ' - ' + r.customer + ' - ' + r.total +
+            (r.due ? ' - Due: ' + r.due : '') +
+            ' - <a href="' + r.pdfUrl + '" target="_blank">PDF</a>').join('<br>')
+        : 'No invoice found';
+    }).withFailureHandler(showErr).findInvoice(q);
+  }
+
+  function resetForm() {
+    lines = [];
+    ['custName', 'custPhone', 'custGstin', 'custAddress', 'custState', 'custPin', 'notes'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('custMsg').textContent = '';
+    document.getElementById('discountPct').value = '';
+    document.getElementById('transport').value = '';
+    document.getElementById('outstanding').value = '';
+    document.getElementById('taxPct').value = '';
+    document.getElementById('payType').value = 'CASH';
+    onPayType();
+    document.getElementById('msg').textContent = '';
+    calc();
+    document.getElementById('tbl').classList.remove('hide-rem');   // naye invoice par Remaining wapas dikhe
+    pinApproved = '';
+    refreshInvNo();
+    loadItems();
+    loadCustomers();
+  }
+
+  function showErr(e) {
+    const m = document.getElementById('msg');
+    m.style.color = 'red';
+    m.textContent = e.message || e;
+  }
+</script>
+<style>
+  /* ===== TABLET + MOBILE (sirf screen par, print par koi asar nahi) ===== */
+  @media screen and (max-width: 1024px) {
+    .wrap { margin: 10px; padding: 16px; }
+    input, select, textarea { font-size: 16px; min-height: 42px; }  /* 16px = iPhone auto-zoom nahi karega */
+    button { min-height: 42px; }
+    .totals select { width: 250px; max-width: 70%; }
+    #tbl td { padding: 5px 4px; }
+    #tbl td input { min-width: 64px; }
+    #company img { max-width: 100%; }
+    #findRes { line-height: 2.2; overflow-wrap: anywhere; }
+  }
+
+  /* ===== MOBILE ===== */
+  @media screen and (max-width: 600px) {
+    .wrap { margin: 0; padding: 12px; border-radius: 0; box-shadow: none; }
+
+    /* Header: sab kuch ek ke neeche ek */
+    table.head, table.head tbody, table.head tr { display: block; width: 100%; }
+    table.head td { display: block; width: 100% !important; }
+    table.head tr + tr td { margin-top: 8px; }
+    table.head h1 { text-align: left !important; font-size: 22px; margin-bottom: 8px; }
+    #company img { width: 100% !important; max-width: 300px; height: auto !important; }
+    table.head td > div[style*="grid"] { grid-template-columns: minmax(0, 1fr) !important; }
+    #custAddress { grid-column: auto !important; }
+
+    /* Item search */
+    .add-row { flex-direction: column; }
+    .search-box { flex: none; width: 100%; }
+
+    /* Items: har item ek card */
+    #tbl, #tbl tbody { display: block; width: 100%; }
+    #tbl thead { display: none; }
+    #tbl tr {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px;
+      position: relative; border: 1px solid #cfd6df; border-radius: 8px;
+      padding: 10px; margin-bottom: 10px;
+    }
+    #tbl td { display: block; border: 0; padding: 0; text-align: left; }
+    #tbl td:nth-child(1) { display: none; }
+    #tbl td:nth-child(2) { grid-column: 1 / -1; order: 1; padding-right: 48px; min-height: 42px; }
+    #tbl td:nth-child(4) { order: 2; }
+    #tbl td:nth-child(5) { order: 3; }
+    #tbl td:nth-child(3) { order: 4; }
+    #tbl td:nth-child(6) { order: 5; }
+    #tbl td:nth-child(7) {
+      order: 6; grid-column: 1 / -1; display: flex; justify-content: space-between;
+      border-top: 1px dashed #cfd6df; padding-top: 8px; font-weight: bold;
+    }
+    #tbl td:nth-child(8) { position: absolute; top: 8px; right: 8px; }
+    #tbl td:nth-child(8) button { width: 42px; }
+    #tbl td:nth-child(3)::before { content: "SKU: "; color: #777; font-size: 12px; }
+    #tbl td:nth-child(4)::before { content: "Qty"; }
+    #tbl td:nth-child(5)::before { content: "Rate"; }
+    #tbl td:nth-child(6)::before { content: "Remaining: "; color: #777; font-size: 12px; font-weight: normal; }
+    #tbl td:nth-child(7)::before { content: "Amount"; }
+    #tbl td:nth-child(4)::before, #tbl td:nth-child(5)::before {
+      display: block; color: #555; font-size: 12px; margin-bottom: 3px;
+    }
+    #tbl td input { width: 100%; text-align: left; }
+
+    /* Totals */
+    .bottom { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .totals div { gap: 10px; }
+    .totals input { width: 120px; }
+    .totals select { width: auto; flex: 1; min-width: 0; text-align: left; }
+
+    /* Bank, terms, signature */
+    #bankBox > div { flex-direction: column; align-items: stretch !important; }
+    .foot { flex-direction: column; }
+
+    /* Buttons: Save poori width mein */
+    .actions { display: grid; grid-template-columns: 1fr 1fr; }
+    .actions #saveBtn { grid-column: 1 / -1; }
+    #msg { text-align: center; overflow-wrap: anywhere; }
+  }
+
+  /* ===== PERFORMA: popup + Save ke baad Remaining hide ===== */
+  @media screen and (max-width: 600px) {
+    #tbl.hide-rem td.col-rem { display: none; }
+    .modal { padding: 10px; }
+    .modal .box { padding: 14px; }
+    .modal .btns { flex-direction: column-reverse; }
+    .modal .btns button { width: 100%; }
+    .modal .person { overflow-wrap: anywhere; }
+  }
+</style>
+</body>
+</html>
