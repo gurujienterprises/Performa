@@ -12,11 +12,11 @@
   // SERVER CONNECTION (Apps Script API)
   // =====================================================================
   (function () {
-    // >>> TAX INVOICE wale Apps Script ka /exec URL (PI wala nahi) <<<
+    // >>> /exec URL of the TAX INVOICE Apps Script (not the PI one) <<<
     const API_URL = 'https://script.google.com/macros/s/AKfycbxJfd2nIAxx_1An0T_0omDezzTyaHZfwjZsB8P8ZXGrlflsDI4qfajd_opGGMjuiZb6/exec';
 
     const CACHED = ['getCompany'];
-    const P = 'ti_';   // PI system 'gi_' use karta hai, isliye dono ka login alag rehta hai
+    const P = 'ti_';   // the PI system uses 'gi_', so the two logins stay separate
     const store = {
       get(k) { try { return localStorage.getItem(P + k); } catch (e) { return null; } },
       set(k, v) {
@@ -63,24 +63,33 @@
     }
 
     async function call(fn, args, reqId) {
-      if (!/^https:\/\/script\.google\.com\//.test(API_URL)) throw new Error('index.html mein API_URL paste karein');
+      if (!/^https:\/\/script\.google\.com\//.test(API_URL)) throw new Error('Paste API_URL in index.html');
       for (;;) {
         if (!pw) { await login(); continue; }
         const used = pw;
-        let out;
+        let out, raw;
         try {
-          // Content-Type header jaan-boojh kar nahi lagaya, warna Apps Script par CORS error aata hai
+          // Content-Type header is left out on purpose, otherwise Apps Script gives a CORS error
           const r = await fetch(API_URL, {
             method: 'POST',
             body: JSON.stringify({ password: used, fn: fn, args: args, reqId: reqId })
           });
-          out = await r.json();
+          raw = await r.text();
         } catch (e) {
-          throw new Error('Server se connection nahi hua. Internet aur deployment (Anyone access) check karein.');
+          throw new Error('Could not connect to the server. Check the internet and the deployment (Anyone access).');
+        }
+        try {
+          out = JSON.parse(raw);
+        } catch (e) {
+          // Apps Script sent an error page instead of data: show its text
+          const page = new DOMParser().parseFromString(raw, 'text/html');
+          page.querySelectorAll('style, script').forEach(x => x.remove());
+          const why = page.body.textContent.replace(/\s+/g, ' ').trim().slice(0, 200);
+          throw new Error('Server error in ' + fn + ': ' + (why || 'empty reply'));
         }
         if (out.ok) { store.set('pw', used); loginMsg = ''; showDoer(out.user); return out.data; }
         if (!out.auth) throw new Error(out.error);
-        if (pw === used) { pw = ''; store.clear(); loginMsg = 'Password galat hai, dobara daalein'; }
+        if (pw === used) { pw = ''; store.clear(); loginMsg = 'Wrong password, enter it again'; }
       }
     }
 
@@ -93,12 +102,12 @@
       ok = ok || (() => {});
       fail = fail || defaultFail;
       try {
-        // Pehle saved copy dikhao, phir server se taaza data
+        // Show the saved copy first, then fresh data from the server
         const cached = CACHED.includes(fn);
         const old = cached ? store.get(fn) : null;
         if (old) ok(JSON.parse(old));
 
-        // Net tootne par dobara Save dabane se duplicate invoice na bane
+        // Prevents a duplicate invoice when Save is pressed again after a network drop
         let reqId;
         if (fn === 'saveInvoice') {
           const key = JSON.stringify(args);
@@ -119,7 +128,7 @@
       }
     }
 
-    // google.script.run jaisa hi kaam karta hai
+    // Works just like google.script.run
     function runner(ok, fail) {
       return new Proxy({}, {
         get(_, name) {
@@ -297,6 +306,8 @@
       <td style="width:40%">
         <h1 style="text-align:right">TAX INVOICE</h1>
         <label>Invoice No</label><input id="invNo" readonly>
+        <div id="invErr" class="no-print" style="display:none;color:#c0392b;font-size:12px;overflow-wrap:anywhere"><span></span>
+          <button type="button" style="padding:3px 9px;min-height:0;font-size:12px" onclick="refreshInvNo()">Try again</button></div>
         <label style="margin-top:6px">Date</label><input type="date" id="invDate" onchange="calcDue()">
 
         <label style="margin-top:6px">Payment Type</label>
@@ -338,7 +349,7 @@
   </table>
 
   <div class="add-row no-print">
-    <input autocomplete="off" id="itemSearch" placeholder="SKU / naam likhein ya barcode scan karein, phir Enter / Add">
+    <input autocomplete="off" id="itemSearch" placeholder="Type SKU / name or scan a barcode, then Enter / Add">
     <button class="primary" onclick="addFromSearch()">+ Add Item</button>
     <button class="primary" onclick="openCam()">📷 Scan</button>
   </div>
@@ -395,7 +406,7 @@
 
   <div class="actions no-print">
     <span id="doer"></span>
-    <button onclick="if (confirm('Logout karein?')) apiLogout()">Logout</button>
+    <button onclick="if (confirm('Log out?')) apiLogout()">Logout</button>
     <button onclick="resetForm()">New</button>
     <button onclick="window.print()">Print</button>
     <button class="primary" id="saveBtn" onclick="save()">Save Invoice</button>
@@ -415,10 +426,10 @@
 
 <div class="modal no-print" id="scanModal">
   <div class="box">
-    <h3>Barcode scan karein</h3>
+    <h3>Scan barcode</h3>
     <div id="scanView"></div>
     <p id="scanNote"></p>
-    <div class="btns"><button class="primary" onclick="closeCam()">Ho gaya</button></div>
+    <div class="btns"><button class="primary" onclick="closeCam()">Done</button></div>
   </div>
 </div>
 
@@ -728,14 +739,20 @@
 
   function refreshInvNo() {
     const box = document.getElementById('invNo');
+    const err = document.getElementById('invErr');
     box.value = '';
     box.placeholder = 'Loading...';
+    err.style.display = 'none';
+    // the reason is shown right below the invoice number
+    const failed = function (e) {
+      box.placeholder = 'Number not loaded';
+      err.querySelector('span').textContent = e.message || e;
+      err.style.display = 'block';
+    };
     google.script.run.withSuccessHandler(function (no) {
+      if (!no) { failed('The server replied, but sent a blank invoice number'); return; }
       box.value = no;
-    }).withFailureHandler(function (e) {
-      box.placeholder = 'Number nahi aaya';
-      showErr(e);
-    }).getNextInvoiceNo();
+    }).withFailureHandler(failed).getNextInvoiceNo();
   }
 
   function render() {
@@ -1219,7 +1236,7 @@
     return i.sku + ' | ' + i.item + (i.options[0] ? ' (' + i.options[0] + ')' : '') + ' | Remaining: ' + remText(i.remaining);
   }
 
-  // List se chuna hua item: qty khali rehti hai
+  // Item picked from the list: qty stays blank
   function addLine(f) {
     lines.push({
       sku: f.sku, item: f.item, category: f.category, hsn: f.hsn || '',
@@ -1231,7 +1248,7 @@
     render();
   }
 
-  // Scan / poora SKU: qty 1 se shuru, dobara scan par +1
+  // Scan / full SKU: qty starts at 1, scanning again adds 1
   function addScanned(it) {
     const n = lines.map(l => l.sku).lastIndexOf(it.sku);
     if (n >= 0) {
@@ -1249,15 +1266,15 @@
     return 1;
   }
 
-  // Enter / Add / USB scanner: pehle poora SKU ya barcode, phir naam se search
+  // Enter / Add / USB scanner: full SKU or barcode first, then search by name
   function addFromSearch() {
     const box = document.getElementById('itemSearch');
     const q = box.value.trim();
     if (!q) return;
-    box.value = '';   // agla scan turant liya ja sake
+    box.value = '';   // so the next scan can be taken right away
     ask('findByCode', [q], function (it) {
       if (it) { document.getElementById('msg').textContent = ''; addScanned(it); return; }
-      if (box.value.trim()) { showErr({ message: 'Item nahi mila: ' + q }); return; }
+      if (box.value.trim()) { showErr({ message: 'Item not found: ' + q }); return; }
       box.value = q;
       addByName(q);
     }, function (e) {
@@ -1348,7 +1365,7 @@
       const s = document.createElement('script');
       s.src = SCAN_LIB;
       s.onload = ok;
-      s.onerror = () => no(new Error('Scanner load nahi hua, internet check karein'));
+      s.onerror = () => no(new Error('Scanner did not load, check the internet'));
       document.head.appendChild(s);
     });
   }
@@ -1362,7 +1379,7 @@
   async function openCam() {
     getAudio();
     scanModal.style.display = 'flex';
-    scanSay('Camera khul raha hai...', true);
+    scanSay('Opening camera...', true);
     try {
       await loadScanLib();
       if (scanModal.style.display === 'none') return;
@@ -1377,9 +1394,9 @@
       }, onScan, () => {});
       cam = c;
       if (scanModal.style.display === 'none') { closeCam(); return; }
-      scanSay('Barcode ko box ke andar rakhein', true);
+      scanSay('Keep the barcode inside the box', true);
     } catch (e) {
-      scanSay('Camera nahi khula: ' + (e.message || e) + '. Browser mein camera permission Allow karein.');
+      scanSay('Camera did not open: ' + (e.message || e) + '. Allow camera permission in the browser.');
     }
   }
 
@@ -1395,11 +1412,11 @@
     if (text === lastCode && now - lastScanAt < 1500) { lastScanAt = now; return; }
     lastCode = text;
     lastScanAt = now;
-    scanSay('Dhundh rahe hain: ' + text, true);
+    scanSay('Searching: ' + text, true);
     ask('findByCode', [text], function (it) {
       beep(!!it);
       if (it) scanSay('✓ ' + it.item + ' - Qty ' + addScanned(it), true);
-      else scanSay('Item nahi mila: ' + text);
+      else scanSay('Item not found: ' + text);
     }, function (e) { beep(false); scanSay(e.message || e); });
   }
 </script>
