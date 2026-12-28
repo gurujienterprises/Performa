@@ -167,7 +167,6 @@
   // SERVER CONNECTION (Apps Script API)
   // =====================================================================
   (function () {
-    // >>> YAHAN APNA /exec URL PASTE KAREIN <<<
     const API_URL = 'https://script.google.com/macros/s/AKfycbwkUH8idgwxc6cQEPWzOTUoXVUUWoEEsxM0FIPRPrYVk91GByGbTVhnF3C-PY8vnePQyA/exec';
 
     const CACHED = ['getCompany', 'getItems', 'getCustomers'];
@@ -896,8 +895,17 @@
 
   function closeModal() { document.getElementById('modal').style.display = 'none'; }
 
+  // Invoice number: load hote waqt "Loading...", fail ho to asli error neeche laal rang mein
   function refreshInvNo() {
-    google.script.run.withSuccessHandler(no => document.getElementById('invNo').value = no).getNextInvoiceNo();
+    const box = document.getElementById('invNo');
+    box.value = '';
+    box.placeholder = 'Loading...';
+    google.script.run.withSuccessHandler(function (no) {
+      box.value = no;
+    }).withFailureHandler(function (e) {
+      box.placeholder = 'Number nahi aaya';
+      showErr(e);
+    }).getNextInvoiceNo();
   }
 
   // Columns: # | Description | SKU Code | Qty | Rate | Remaining | Amount | x
