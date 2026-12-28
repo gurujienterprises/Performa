@@ -4,7 +4,7 @@
   <base target="_top">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Guruji Enterprises Invoice System</title>
+  <title>Invoice System</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: Arial, sans-serif; margin: 0; background: #f2f4f7; color: #222; }
@@ -23,13 +23,13 @@
     .center { text-align: center; }
     .sm { font-size: 11px; color: #777; }
     .add-row { display: flex; gap: 8px; margin-top: 16px; }
-    .add-row input { flex: 1; }
-    /* Item search dropdown */
-    .search-box { flex: 1; position: relative; }
-    #itemList { display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 50; max-height: 320px; overflow: auto; background: #fff; border: 1px solid #cfd6df; border-radius: 0 0 6px 6px; box-shadow: 0 6px 16px rgba(0,0,0,.15); }
-    #itemList .opt { padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; font-size: 14px; }
-    #itemList .opt.on, #itemList .opt:hover { background: #e8eff8; }
-    #itemList .note { padding: 10px; color: #c0392b; font-size: 14px; }
+    .add-row button { flex: none; white-space: nowrap; }
+    .search-wrap { position: relative; flex: 1 1 auto; width: 100%; min-width: 0; }
+    #itemDrop { position: absolute; left: 0; right: 0; top: 100%; z-index: 50; background: #fff; border: 1px solid #cfd6df; max-height: 320px; overflow: auto; display: none; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
+    #itemDrop div { padding: 9px 10px; cursor: pointer; font-size: 14px; border-bottom: 1px solid #eee; }
+    #itemDrop div.on, #itemDrop div:hover { background: #dce8f7; }
+    #itemNote { font-size: 13px; margin-top: 6px; min-height: 18px; }
+    #scanNote { font-size: 16px; font-weight: bold; text-align: center; }
     button { padding: 9px 16px; border: 0; border-radius: 4px; cursor: pointer; font-size: 14px; }
     .primary { background: #1f3a5f; color: #fff; }
     .danger { background: #c0392b; color: #fff; padding: 4px 9px; }
@@ -77,7 +77,234 @@
       .foot { margin-top: 10px; font-size: 11px; }
       .sign { padding-top: 14px; }
     }
+
+    /* ===== TABLET + MOBILE (sirf screen par, print par koi asar nahi) ===== */
+    @media screen and (max-width: 1024px) {
+      .wrap { margin: 10px; padding: 16px; }
+      input, select, textarea { font-size: 16px; min-height: 42px; }  /* 16px = iPhone auto-zoom nahi karega */
+      button { min-height: 42px; }
+      .totals select { width: 250px; max-width: 70%; }
+      #tbl td { padding: 5px 4px; }
+      #tbl td input { min-width: 64px; }
+      #company img { max-width: 100%; }
+      #findRes { line-height: 2.2; overflow-wrap: anywhere; }
+    }
+
+    /* ===== MOBILE ===== */
+    @media screen and (max-width: 600px) {
+      .wrap { margin: 0; padding: 12px; border-radius: 0; box-shadow: none; }
+
+      /* Header: sab kuch ek ke neeche ek */
+      table.head, table.head tbody, table.head tr { display: block; width: 100%; }
+      table.head td { display: block; width: 100% !important; }
+      table.head tr + tr td { margin-top: 8px; }
+      table.head h1 { text-align: left !important; font-size: 22px; margin-bottom: 8px; }
+      #company img { width: 100% !important; max-width: 300px; height: auto !important; }
+      table.head td > div[style*="grid"] { grid-template-columns: minmax(0, 1fr) !important; }
+      #custAddress { grid-column: auto !important; }
+
+      /* Item search */
+      .add-row { flex-direction: column; }
+
+      /* Items: har item ek card */
+      #tbl, #tbl tbody { display: block; width: 100%; }
+      #tbl thead { display: none; }
+      #tbl tr {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px;
+        position: relative; border: 1px solid #cfd6df; border-radius: 8px;
+        padding: 10px; margin-bottom: 10px;
+      }
+      #tbl td { display: block; border: 0; padding: 0; text-align: left; }
+      #tbl td:nth-child(1) { display: none; }
+      #tbl td:nth-child(2) { grid-column: 1 / -1; order: 1; padding-right: 48px; min-height: 42px; }
+      #tbl td:nth-child(4) { order: 2; }
+      #tbl td:nth-child(5) { order: 3; }
+      #tbl td:nth-child(3) { order: 4; }
+      #tbl td:nth-child(6) { order: 5; }
+      #tbl td:nth-child(7) {
+        order: 6; grid-column: 1 / -1; display: flex; justify-content: space-between;
+        border-top: 1px dashed #cfd6df; padding-top: 8px; font-weight: bold;
+      }
+      #tbl td:nth-child(8) { position: absolute; top: 8px; right: 8px; }
+      #tbl td:nth-child(8) button { width: 42px; }
+      #tbl td:nth-child(3)::before { content: "SKU: "; color: #777; font-size: 12px; }
+      #tbl td:nth-child(4)::before { content: "Qty"; }
+      #tbl td:nth-child(5)::before { content: "Rate"; }
+      #tbl td:nth-child(6)::before { content: "Remaining: "; color: #777; font-size: 12px; font-weight: normal; }
+      #tbl td:nth-child(7)::before { content: "Amount"; }
+      #tbl td:nth-child(4)::before, #tbl td:nth-child(5)::before {
+        display: block; color: #555; font-size: 12px; margin-bottom: 3px;
+      }
+      #tbl td input { width: 100%; text-align: left; }
+      #tbl.hide-rem td.col-rem { display: none; }
+
+      /* Totals */
+      .bottom { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+      .totals div { gap: 10px; }
+      .totals input { width: 120px; }
+      .totals select { width: auto; flex: 1; min-width: 0; text-align: left; }
+
+      /* Bank, terms, signature */
+      #bankBox > div { flex-direction: column; align-items: stretch !important; }
+      .foot { flex-direction: column; }
+
+      /* Buttons: Save poori width mein */
+      .actions { display: grid; grid-template-columns: 1fr 1fr; }
+      .actions #saveBtn { grid-column: 1 / -1; }
+      #msg { text-align: center; overflow-wrap: anywhere; }
+
+      /* Popup */
+      .modal { padding: 10px; }
+      .modal .box { padding: 14px; }
+      .modal .btns { flex-direction: column-reverse; }
+      .modal .btns button { width: 100%; }
+      .modal .person { overflow-wrap: anywhere; }
+    }
   </style>
+
+  <script>
+  // =====================================================================
+  // SERVER CONNECTION (Apps Script API)
+  // =====================================================================
+  (function () {
+    // >>> YAHAN APNA /exec URL PASTE KAREIN <<<
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwkUH8idgwxc6cQEPWzOTUoXVUUWoEEsxM0FIPRPrYVk91GByGbTVhnF3C-PY8vnePQyA/exec';
+
+    const CACHED = ['getCompany', 'getItems', 'getCustomers'];
+    const P = 'gi_';
+    const store = {
+      get(k) { try { return localStorage.getItem(P + k); } catch (e) { return null; } },
+      set(k, v) {
+        try { localStorage.setItem(P + k, v); }
+        catch (e) { try { localStorage.removeItem(P + k); } catch (x) {} }
+      },
+      clear() {
+        try { Object.keys(localStorage).filter(k => k.startsWith(P)).forEach(k => localStorage.removeItem(k)); }
+        catch (e) {}
+      }
+    };
+
+    let pw = store.get('pw') || '';
+    let loginMsg = '', loginWait = null, customers = null, pending = null;
+
+    function login() {
+      if (!loginWait) loginWait = new Promise(done => {
+        const d = document.createElement('div');
+        d.className = 'modal no-print';
+        d.style.display = 'flex';
+        d.innerHTML = '<form class="box" style="max-width:340px"><h3>Login</h3>' +
+          '<p style="color:#c0392b;font-size:13px;margin:4px 0"></p>' +
+          '<input type="password" placeholder="Password" autocomplete="current-password">' +
+          '<div class="btns"><button class="primary">Login</button></div></form>';
+        d.querySelector('p').textContent = loginMsg;
+        const input = d.querySelector('input');
+        d.querySelector('form').onsubmit = e => {
+          e.preventDefault();
+          if (!input.value.trim()) return;
+          pw = input.value.trim();
+          d.remove();
+          loginWait = null;
+          done();
+        };
+        document.body.appendChild(d);
+        input.focus();
+      });
+      return loginWait;
+    }
+
+    async function call(fn, args, reqId) {
+      if (!/^https:\/\/script\.google\.com\//.test(API_URL)) throw new Error('index.html mein API_URL paste karein');
+      for (;;) {
+        if (!pw) { await login(); continue; }
+        const used = pw;
+        let out;
+        try {
+          // Content-Type header jaan-boojh kar nahi lagaya, warna Apps Script par CORS error aata hai
+          const r = await fetch(API_URL, {
+            method: 'POST',
+            body: JSON.stringify({ password: used, fn: fn, args: args, reqId: reqId })
+          });
+          out = await r.json();
+        } catch (e) {
+          throw new Error('Server se connection nahi hua. Internet aur deployment (Anyone access) check karein.');
+        }
+        if (out.ok) { store.set('pw', used); loginMsg = ''; return out.data; }
+        if (!out.auth) throw new Error(out.error);
+        if (pw === used) { pw = ''; store.clear(); loginMsg = 'Password galat hai, dobara daalein'; }
+      }
+    }
+
+    const phoneKey = p => { const d = String(p || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
+    const nameKey = n => String(n || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+    // Purane customer browser se hi turant mil jate hain
+    function localAnswer(fn, args) {
+      if (!customers) return undefined;
+      if (fn === 'findCustomer') {
+        const k = phoneKey(args[0]);
+        return k ? customers.find(c => phoneKey(c.phone) === k) : undefined;
+      }
+      if (fn === 'findCustomersByName') {
+        const k = nameKey(args[0]);
+        const list = customers.filter(c => nameKey(c.name) === k).slice(0, 10);
+        return list.length ? list : undefined;
+      }
+      return undefined;
+    }
+
+    function give(fn, data, ok) {
+      if (fn === 'getCustomers') customers = data;
+      ok(data);
+    }
+
+    async function run(fn, args, ok, fail) {
+      ok = ok || (() => {});
+      fail = fail || (e => console.error(fn, e));
+      try {
+        const quick = localAnswer(fn, args);
+        if (quick !== undefined) { ok(quick); return; }
+
+        // Pehle saved copy dikhao, phir server se taaza data
+        const cached = CACHED.includes(fn);
+        const old = cached ? store.get(fn) : null;
+        if (old) give(fn, JSON.parse(old), ok);
+
+        // Net tootne par dobara Save dabane se duplicate invoice na bane
+        let reqId;
+        if (fn === 'saveInvoice') {
+          const key = JSON.stringify(args);
+          if (!pending || pending.key !== key) pending = { key: key, id: crypto.randomUUID() };
+          reqId = pending.id;
+        }
+
+        const data = await call(fn, args, reqId);
+        if (fn === 'saveInvoice') pending = null;
+        if (cached) {
+          const txt = JSON.stringify(data);
+          store.set(fn, txt);
+          if (txt === old) return;
+        }
+        give(fn, data, ok);
+      } catch (e) {
+        fail(e);
+      }
+    }
+
+    // google.script.run jaisa hi kaam karta hai
+    function runner(ok, fail) {
+      return new Proxy({}, {
+        get(_, name) {
+          if (name === 'withSuccessHandler') return f => runner(f, fail);
+          if (name === 'withFailureHandler') return f => runner(ok, f);
+          return (...args) => { run(name, args, ok, fail); };
+        }
+      });
+    }
+
+    window.google = { script: { run: runner() } };
+    window.apiLogout = () => { store.clear(); location.reload(); };
+  })();
+  </script>
 </head>
 <body>
 <div class="wrap">
@@ -120,14 +347,15 @@
     </tr>
   </table>
 
-  <div class="add-row no-print">
-    <div class="search-box">
-      <input id="itemSearch" placeholder="Type item name or SKU, or scan barcode" autocomplete="off" autofocus>
-      <div id="itemList"></div>
+  <div class="add-row no-print" id="itemBar">
+    <div class="search-wrap">
+      <input id="itemSearch" placeholder="Items load ho rahe hain..." autocomplete="off">
+      <div id="itemDrop"></div>
     </div>
     <button class="primary" onclick="addFromSearch()">+ Add Item</button>
-    <button class="primary" onclick="startScan()">📷 Camera Scan</button>
+    <button class="primary" onclick="openCam()">📷 Scan</button>
   </div>
+  <div id="itemNote" class="no-print"></div>
 
   <table id="tbl">
     <thead>
@@ -180,6 +408,7 @@
   <div class="sm" style="text-align:center;margin-top:16px;border-top:1px solid #ccc;padding-top:8px" id="footAddr"></div>
 
   <div class="actions no-print">
+    <button onclick="if (confirm('Logout karein?')) apiLogout()">Logout</button>
     <button onclick="resetForm()">New</button>
     <button onclick="window.print()">Print</button>
     <button class="primary" id="saveBtn" onclick="save()">Save Invoice</button>
@@ -197,12 +426,6 @@
 
 </div>
 
-<div class="no-print" id="scanPanel" style="display:none;position:fixed;inset:0;background:#fff;z-index:90;padding:12px;text-align:center;overflow:auto">
-  <div id="scanBox" style="max-width:500px;margin:0 auto"></div>
-  <div id="scanStatus" style="font-size:18px;font-weight:bold;margin:14px 0"></div>
-  <button class="primary" onclick="stopScan()">Done</button>
-</div>
-
 <div class="modal" id="modal">
   <div class="box">
     <h3 id="modalTitle"></h3>
@@ -211,39 +434,16 @@
   </div>
 </div>
 
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<div class="modal" id="scanModal">
+  <div class="box">
+    <h3>Barcode scan karein</h3>
+    <div id="scanView"></div>
+    <p id="scanNote"></p>
+    <div class="btns"><button class="primary" onclick="closeCam()">Ho gaya</button></div>
+  </div>
+</div>
+
 <script>
-  // ---------------- connection to Apps Script when this page is opened from GitHub ----------------
-  // >>> Deploy > Manage deployments wala /exec URL yahan hona chahiye <<<
-  const API_URL = 'https://script.google.com/macros/s/AKfycbwkUH8idgwxc6cQEPWzOTUoXVUUWoEEsxM0FIPRPrYVk91GByGbTVhnF3C-PY8vnePQyA/exec';
-
-  async function apiCall(fn, args) {
-    let key = localStorage.getItem('appKey');
-    if (!key) {
-      key = prompt('Enter invoice app password') || '';
-      localStorage.setItem('appKey', key);
-    }
-    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ key: key, fn: fn, args: args }) });
-    const out = await res.json();
-    if (out.error) {
-      if (out.error === 'Wrong password') localStorage.removeItem('appKey');
-      throw new Error(out.error + (out.error === 'Wrong password' ? '. Refresh the page.' : ''));
-    }
-    return out.result;
-  }
-
-  function makeRunner(ok, fail) {
-    return new Proxy({}, { get: (_, name) => {
-      if (name === 'withSuccessHandler') return f => makeRunner(f, fail);
-      if (name === 'withFailureHandler') return f => makeRunner(ok, f);
-      return (...args) => apiCall(name, args).then(r => ok && ok(r), e => (fail || showErr)(e));
-    } });
-  }
-
-  if (!window.google || !window.google.script) {
-    window.google = { script: { get run() { return makeRunner(); } } };
-  }
-
   let ITEMS = [];
   let lines = [];
   let pinApproved = '';   // once "Yes, add" is clicked in the pincode popup, do not ask again
@@ -273,17 +473,13 @@
       document.getElementById('signName').textContent = c.name;
       document.getElementById('bankBox').innerHTML = bankHtml(c);
       render();
-    }).getCompany();
+    }).withFailureHandler(showErr).getCompany();
 
     document.getElementById('custState').innerHTML += STATES.map(s => '<option>' + s + '</option>').join('');
 
     loadItems();
     loadCustomers();
     refreshInvNo();
-
-    document.getElementById('itemSearch').addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); addFromSearch(); }
-    });
   };
 
   function bankHtml(c) {
@@ -342,15 +538,234 @@
 
   function remText(v) { return (v === '' || v === null || v === undefined) ? '-' : v; }
 
+  // =====================================================================
+  // FAST ITEM SEARCH (browser ke andar, server par nahi jata)
+  // =====================================================================
+  const itemBox = document.getElementById('itemSearch');
+  const itemDrop = document.getElementById('itemDrop');
+  let itemIndex = [], itemHits = [], itemActive = -1;
+
+  function cleanText(s) { return String(s === null || s === undefined ? '' : s).trim().toLowerCase(); }
+  function noZero(s) { return s.replace(/^0+/, ''); }
+
+  function itemSay(text, good) {
+    const n = document.getElementById('itemNote');
+    n.style.color = good ? 'green' : '#c0392b';
+    n.textContent = text;
+  }
+
   function loadItems() {
     google.script.run.withSuccessHandler(function (items) {
       ITEMS = items;
-      lines.forEach(l => {
-        const f = ITEMS.find(i => i.sku === l.sku);
-        if (f) l.remaining = f.remaining;
+      itemIndex = ITEMS.map(i => ({
+        i: i, sku: cleanText(i.sku), code: cleanText(i.barcode), name: cleanText(i.item),
+        all: [i.sku, i.barcode, i.item, i.category].concat(i.options || []).map(cleanText).join(' ')
+      }));
+      itemBox.placeholder = 'SKU / naam likhein ya barcode scan karein (' + itemIndex.length + ' items)';
+      if (itemBox.value.trim()) refreshHits();
+
+      let priceChanged = false;
+      lines.forEach((l, n) => {
+        const f = ITEMS.find(x => x.sku === l.sku);
+        if (!f) return;
+        l.remaining = f.remaining;
+        // Rate haath se nahi badla ho to sheet ka naya rate lagao
+        if (l.price === l.base && f.price !== l.base) { l.price = l.base = f.price; priceChanged = true; }
+        const row = document.querySelector('#tbl tbody').rows[n];
+        const cell = row && row.querySelector('.col-rem');
+        if (cell) cell.textContent = remText(f.remaining);
       });
-      render();
-    }).withFailureHandler(showErr).getItems();
+      if (priceChanged) render();
+    }).withFailureHandler(e => itemSay(e.message || e)).getItems();
+  }
+
+  // Poora SKU ya barcode match
+  function findByCode(text) {
+    const k = cleanText(text);
+    if (!k) return null;
+    let f = itemIndex.find(x => x.sku === k) || itemIndex.find(x => x.code === k);
+    if (!f && /^\d{8,}$/.test(k)) {   // Sheet barcode ke shuru ka 0 hata deti hai
+      const m = itemIndex.filter(x => noZero(x.code) === noZero(k) || noZero(x.sku) === noZero(k));
+      if (m.length === 1) f = m[0];
+    }
+    return f ? f.i : null;
+  }
+
+  function searchLocal(text) {
+    const q = cleanText(text);
+    if (!q) return [];
+    const words = q.split(/\s+/);
+    const score = x => x.sku === q || x.code === q ? 0 : x.sku.startsWith(q) ? 1 : x.name.startsWith(q) ? 2 : 3;
+    return itemIndex.filter(x => words.every(w => x.all.includes(w)))
+      .map(x => ({ i: x.i, s: score(x) }))
+      .sort((a, b) => a.s - b.s).slice(0, 30).map(x => x.i);
+  }
+
+  function refreshHits() { itemHits = searchLocal(itemBox.value); itemActive = -1; drawHits(); }
+  function closeHits() { itemDrop.style.display = 'none'; }
+
+  function drawHits() {
+    itemDrop.innerHTML = '';
+    itemHits.forEach((it, n) => {
+      const d = document.createElement('div');
+      if (n === itemActive) d.className = 'on';
+      d.textContent = it.sku + ' | ' + it.item + ' | ₹' + it.price + ' | Remaining: ' + remText(it.remaining);
+      d.onmousedown = e => e.preventDefault();
+      d.onclick = () => chooseItem(it);
+      itemDrop.appendChild(d);
+      if (n === itemActive) d.scrollIntoView({ block: 'nearest' });
+    });
+    itemDrop.style.display = itemHits.length ? 'block' : 'none';
+  }
+
+  // scan = true: qty 1 se shuru, dobara scan par +1
+  function addItem(it, scan) {
+    if (scan) {
+      const n = lines.map(l => l.sku).lastIndexOf(it.sku);
+      if (n >= 0) {
+        lines[n].qty = (Number(lines[n].qty) || 0) + 1;
+        render();
+        return lines[n].qty;
+      }
+    }
+    lines.push({
+      sku: it.sku, item: it.item, category: it.category, hsn: it.hsn || '',
+      options: [], option: '',   // size/option column removed
+      price: it.price, base: it.price, qty: scan ? 1 : '', remaining: it.remaining
+    });
+    render();
+    return 1;
+  }
+
+  function chooseItem(it) {
+    addItem(it, false);
+    itemBox.value = '';
+    refreshHits();
+    itemSay('Added: ' + it.item, true);
+    const q = document.querySelector('#tbl tbody tr:last-child td:nth-child(4) input');
+    if (q) q.focus();
+  }
+
+  function addFromSearch() {
+    const q = itemBox.value.trim();
+    if (!q) { itemBox.focus(); return; }
+    if (itemActive >= 0 && itemHits[itemActive]) { chooseItem(itemHits[itemActive]); return; }
+    if (!itemIndex.length) { itemSay('Items abhi load ho rahe hain, thoda ruk kar dobara karein'); return; }
+    const it = findByCode(q);
+    if (it) {
+      const qty = addItem(it, true);
+      itemBox.value = '';
+      refreshHits();
+      itemBox.focus();
+      itemSay('✓ ' + it.item + ' - Qty ' + qty, true);
+      return;
+    }
+    if (itemHits.length) { itemActive = 0; drawHits(); itemSay('Sahi item ho to Enter dobara dabayein', true); }
+    else itemSay('Item nahi mila: ' + q);
+    itemBox.focus();
+    itemBox.select();
+  }
+
+  itemBox.addEventListener('input', refreshHits);
+  itemBox.addEventListener('focus', () => { if (itemHits.length) drawHits(); });
+  itemBox.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); addFromSearch(); return; }
+    if (e.key === 'Escape') { closeHits(); return; }
+    if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !itemHits.length) return;
+    e.preventDefault();
+    itemActive = e.key === 'ArrowDown' ? Math.min(itemActive + 1, itemHits.length - 1) : Math.max(itemActive - 1, 0);
+    drawHits();
+  });
+  document.addEventListener('click', e => {
+    if (!document.getElementById('itemBar').contains(e.target)) closeHits();
+  });
+
+  // Qty / Rate mein Enter dabane par wapas search box
+  document.getElementById('tbl').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); itemBox.focus(); }
+  });
+
+  // =====================================================================
+  // CAMERA BARCODE SCANNER
+  // =====================================================================
+  const SCAN_LIB = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+  const scanModal = document.getElementById('scanModal');
+  let cam = null, lastCode = '', lastScanAt = 0, audioCtx = null;
+
+  function getAudio() {
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+    return audioCtx;
+  }
+
+  function beep(good) {
+    const a = getAudio();
+    if (a) {
+      const o = a.createOscillator();
+      o.frequency.value = good ? 1000 : 250;
+      o.connect(a.destination);
+      o.start();
+      o.stop(a.currentTime + 0.12);
+    }
+    if (navigator.vibrate) navigator.vibrate(good ? 60 : 200);
+  }
+
+  function loadScanLib() {
+    if (window.Html5Qrcode) return Promise.resolve();
+    return new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = SCAN_LIB;
+      s.onload = ok;
+      s.onerror = () => no(new Error('Scanner load nahi hua, internet check karein'));
+      document.head.appendChild(s);
+    });
+  }
+
+  function scanSay(text, good) {
+    const n = document.getElementById('scanNote');
+    n.style.color = good ? 'green' : '#c0392b';
+    n.textContent = text;
+  }
+
+  async function openCam() {
+    getAudio();
+    scanModal.style.display = 'flex';
+    scanSay('Camera khul raha hai...', true);
+    try {
+      await loadScanLib();
+      if (scanModal.style.display === 'none') return;
+      const F = Html5QrcodeSupportedFormats;
+      const c = new Html5Qrcode('scanView', {
+        formatsToSupport: [F.CODE_128, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_39, F.QR_CODE],
+        verbose: false
+      });
+      await c.start({ facingMode: 'environment' }, {
+        fps: 15,
+        qrbox: (w, h) => ({ width: Math.max(50, Math.floor(w * 0.9)), height: Math.max(50, Math.floor(h * 0.45)) })
+      }, onScan, () => {});
+      cam = c;
+      if (scanModal.style.display === 'none') { closeCam(); return; }
+      scanSay('Barcode ko box ke andar rakhein', true);
+    } catch (e) {
+      scanSay('Camera nahi khula: ' + (e.message || e) + '. Browser mein camera permission Allow karein.');
+    }
+  }
+
+  async function closeCam() {
+    scanModal.style.display = 'none';
+    const c = cam;
+    cam = null;
+    if (c) { try { await c.stop(); c.clear(); } catch (e) {} }
+  }
+
+  function onScan(text) {
+    const now = Date.now();
+    if (text === lastCode && now - lastScanAt < 1500) { lastScanAt = now; return; }
+    lastCode = text;
+    lastScanAt = now;
+    const it = findByCode(text);
+    beep(!!it);
+    if (it) scanSay('✓ ' + it.item + ' - Qty ' + addItem(it, true), true);
+    else scanSay('Item nahi mila: ' + text);
   }
 
   // ---------------- customer lookup (invoice_Details + invoices sheets) ----------------
@@ -483,194 +898,6 @@
 
   function refreshInvNo() {
     google.script.run.withSuccessHandler(no => document.getElementById('invNo').value = no).getNextInvoiceNo();
-  }
-
-  // ---------------- item search / barcode add ----------------
-  let hits = [], hitAt = -1;
-
-  function codeKey(v) { return String(v === undefined || v === null ? '' : v).trim().toLowerCase(); }
-
-  function itemLabel(i) {
-    return [i.sku, i.options.join(' / '), '₹' + fmt(i.price), 'Remaining: ' + remText(i.remaining)]
-      .filter(Boolean).join('  |  ');
-  }
-
-  // Poora barcode / SKU / naam match
-  function exactItems(text) {
-    const key = codeKey(text);
-    if (!key) return [];
-    const byCode = ITEMS.find(i => codeKey(i.barcode) === key) || ITEMS.find(i => codeKey(i.sku) === key);
-    return byCode ? [byCode] : ITEMS.filter(i => codeKey(i.item) === key);
-  }
-
-  // Aadha naam bhi chalega, shabd kisi bhi order mein
-  function findItems(text) {
-    const words = codeKey(text).split(/\s+/).filter(Boolean);
-    if (!words.length) return [];
-    const q = words.join(' ');
-    const rank = i => {
-      const n = codeKey(i.item), s = codeKey(i.sku);
-      return (n === q || s === q) ? 0 : (n.startsWith(q) || s.startsWith(q)) ? 1 : 2;
-    };
-    return ITEMS.filter(i => {
-      const all = [i.item, i.sku, i.barcode, i.category].concat(i.options).join(' ').toLowerCase();
-      return words.every(w => all.includes(w));
-    }).sort((a, b) => rank(a) - rank(b));
-  }
-
-  // Same item again => Qty + 1
-  function addItem(found) {
-    // after Save, do not add to the old invoice by mistake
-    if (document.getElementById('tbl').classList.contains('hide-rem')) {
-      return { ok: false, text: 'Invoice already saved. Press New first.' };
-    }
-    let line = lines.find(l => l.sku === found.sku && l.item === found.item);
-    if (line) {
-      line.qty = (Number(line.qty) || 0) + 1;
-    } else {
-      line = {
-        sku: found.sku, item: found.item, category: found.category, hsn: found.hsn || '',
-        options: [], option: '', price: found.price, qty: 1, remaining: found.remaining
-      };
-      lines.push(line);
-    }
-    render();
-    return { ok: true, text: found.item + '  |  Qty ' + line.qty };
-  }
-
-  function showHits(list, at, note) {
-    hits = list.slice(0, 30);
-    hitAt = at === undefined ? -1 : at;
-    const box = document.getElementById('itemList');
-    box.innerHTML = '';
-    hits.forEach((it, n) => {
-      const d = document.createElement('div');
-      d.className = 'opt' + (n === hitAt ? ' on' : '');
-      const name = document.createElement('b');
-      name.textContent = it.item;
-      const info = document.createElement('div');
-      info.className = 'sm';
-      info.textContent = itemLabel(it);
-      d.append(name, info);
-      d.onclick = () => finishAdd(it);
-      box.appendChild(d);
-    });
-    if (!hits.length && note) {
-      const d = document.createElement('div');
-      d.className = 'note';
-      d.textContent = note;
-      box.appendChild(d);
-    }
-    box.style.display = box.children.length ? 'block' : 'none';
-  }
-
-  function finishAdd(item) {
-    const res = addItem(item);
-    const m = document.getElementById('msg');
-    m.style.color = res.ok ? 'green' : 'red';
-    m.textContent = res.text;
-    const box = document.getElementById('itemSearch');
-    box.value = '';
-    showHits([]);
-    box.focus();
-  }
-
-  // Enter / Add button. USB scanner bhi code type karke Enter dabata hai
-  function addFromSearch() {
-    const box = document.getElementById('itemSearch');
-    const text = box.value.trim();
-    if (!text) { box.focus(); return; }
-    if (!ITEMS.length) { showHits([], -1, 'Items are still loading, try again'); return; }
-    if (hitAt >= 0 && hits[hitAt]) { finishAdd(hits[hitAt]); return; }
-    const exact = exactItems(text);
-    if (exact.length === 1) { finishAdd(exact[0]); return; }
-    // poora match nahi: list dikhao, galat item apne aap add na ho
-    box.focus();
-    box.select();
-    showHits(exact.length ? exact : findItems(text), 0, 'Item not found: ' + text);
-  }
-
-  (function () {
-    const box = document.getElementById('itemSearch');
-    box.addEventListener('input', () =>
-      showHits(findItems(box.value), -1, box.value.trim() && ITEMS.length ? 'No item found' : ''));
-    box.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { showHits([]); return; }
-      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !hits.length) return;
-      e.preventDefault();
-      hitAt = e.key === 'ArrowDown' ? Math.min(hitAt + 1, hits.length - 1) : Math.max(hitAt - 1, 0);
-      const opts = document.querySelectorAll('#itemList .opt');
-      opts.forEach((o, n) => o.classList.toggle('on', n === hitAt));
-      opts[hitAt].scrollIntoView({ block: 'nearest' });
-    });
-    box.addEventListener('blur', () => showHits([]));
-    document.getElementById('itemList').addEventListener('mousedown', e => e.preventDefault());
-  })();
-
-  // ---------------- live camera scan (same page) ----------------
-  let scanner = null, lastCode = '', lastSeen = 0, audio = null;
-
-  function scanStatus(text, color) {
-    const s = document.getElementById('scanStatus');
-    s.textContent = text;
-    s.style.color = color || '#555';
-  }
-
-  function beep() {
-    try {
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.connect(g); g.connect(audio.destination);
-      o.frequency.value = 1100; g.gain.value = 0.2;
-      o.start(); o.stop(audio.currentTime + 0.1);
-    } catch (e) { /* sound optional */ }
-  }
-
-  function scanDone(item) {
-    const res = addItem(item);
-    scanStatus(res.text, res.ok ? 'green' : 'red');
-    if (!res.ok) return;
-    beep();
-    if (navigator.vibrate) navigator.vibrate(100);
-  }
-
-  function onScan(code) {
-    const now = Date.now();
-    const repeat = code === lastCode && now - lastSeen < 1500;   // same barcode still in view
-    lastCode = code; lastSeen = now;
-    if (repeat || document.getElementById('modal').style.display === 'flex') return;
-    if (!ITEMS.length) { scanStatus('Items are still loading, scan again', 'red'); return; }
-    const found = exactItems(code);
-    if (!found.length) { scanStatus('Item not found: ' + code, 'red'); return; }
-    if (found.length === 1) { scanDone(found[0]); return; }
-    // ek naam ke kai size / option: user se poochho
-    showModal('Which "' + code + '"?',
-      found.map(i => ({ text: i.item + '\n' + itemLabel(i), pick: () => scanDone(i) })),
-      [{ label: 'Cancel', action: () => {} }]);
-  }
-
-  function startScan() {
-    if (scanner) return;
-    document.getElementById('scanPanel').style.display = 'block';
-    if (!window.Html5Qrcode) { scanStatus('Scanner did not load. Check internet and refresh.', 'red'); return; }
-    scanStatus('Point the camera at a barcode');
-    lastCode = '';
-    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* no sound */ }
-    scanner = new Html5Qrcode('scanBox');
-    scanner.starting = scanner.start({ facingMode: 'environment' }, {
-      fps: 15,
-      qrbox: (w, h) => ({ width: Math.floor(w * 0.9), height: Math.floor(h * 0.5) }),
-      videoConstraints: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }
-    }, onScan).catch(err => scanStatus('Camera did not start: ' + err, 'red'));
-  }
-
-  async function stopScan() {
-    const s = scanner;
-    if (s) {
-      await s.starting;
-      try { await s.stop(); s.clear(); } catch (e) { /* camera never started */ }
-      scanner = null;
-    }
-    document.getElementById('scanPanel').style.display = 'none';
   }
 
   // Columns: # | Description | SKU Code | Qty | Rate | Remaining | Amount | x
@@ -879,7 +1106,8 @@
     document.getElementById('payType').value = 'CASH';
     onPayType();
     document.getElementById('msg').textContent = '';
-    calc();
+    itemSay('', true);
+    render();
     document.getElementById('tbl').classList.remove('hide-rem');   // naye invoice par Remaining wapas dikhe
     pinApproved = '';
     refreshInvNo();
@@ -893,92 +1121,5 @@
     m.textContent = e.message || e;
   }
 </script>
-<style>
-  /* ===== TABLET + MOBILE (sirf screen par, print par koi asar nahi) ===== */
-  @media screen and (max-width: 1024px) {
-    .wrap { margin: 10px; padding: 16px; }
-    input, select, textarea { font-size: 16px; min-height: 42px; }  /* 16px = iPhone auto-zoom nahi karega */
-    button { min-height: 42px; }
-    .totals select { width: 250px; max-width: 70%; }
-    #tbl td { padding: 5px 4px; }
-    #tbl td input { min-width: 64px; }
-    #company img { max-width: 100%; }
-    #findRes { line-height: 2.2; overflow-wrap: anywhere; }
-  }
-
-  /* ===== MOBILE ===== */
-  @media screen and (max-width: 600px) {
-    .wrap { margin: 0; padding: 12px; border-radius: 0; box-shadow: none; }
-
-    /* Header: sab kuch ek ke neeche ek */
-    table.head, table.head tbody, table.head tr { display: block; width: 100%; }
-    table.head td { display: block; width: 100% !important; }
-    table.head tr + tr td { margin-top: 8px; }
-    table.head h1 { text-align: left !important; font-size: 22px; margin-bottom: 8px; }
-    #company img { width: 100% !important; max-width: 300px; height: auto !important; }
-    table.head td > div[style*="grid"] { grid-template-columns: minmax(0, 1fr) !important; }
-    #custAddress { grid-column: auto !important; }
-
-    /* Item search */
-    .add-row { flex-direction: column; }
-    .search-box { flex: none; width: 100%; }
-
-    /* Items: har item ek card */
-    #tbl, #tbl tbody { display: block; width: 100%; }
-    #tbl thead { display: none; }
-    #tbl tr {
-      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px;
-      position: relative; border: 1px solid #cfd6df; border-radius: 8px;
-      padding: 10px; margin-bottom: 10px;
-    }
-    #tbl td { display: block; border: 0; padding: 0; text-align: left; }
-    #tbl td:nth-child(1) { display: none; }
-    #tbl td:nth-child(2) { grid-column: 1 / -1; order: 1; padding-right: 48px; min-height: 42px; }
-    #tbl td:nth-child(4) { order: 2; }
-    #tbl td:nth-child(5) { order: 3; }
-    #tbl td:nth-child(3) { order: 4; }
-    #tbl td:nth-child(6) { order: 5; }
-    #tbl td:nth-child(7) {
-      order: 6; grid-column: 1 / -1; display: flex; justify-content: space-between;
-      border-top: 1px dashed #cfd6df; padding-top: 8px; font-weight: bold;
-    }
-    #tbl td:nth-child(8) { position: absolute; top: 8px; right: 8px; }
-    #tbl td:nth-child(8) button { width: 42px; }
-    #tbl td:nth-child(3)::before { content: "SKU: "; color: #777; font-size: 12px; }
-    #tbl td:nth-child(4)::before { content: "Qty"; }
-    #tbl td:nth-child(5)::before { content: "Rate"; }
-    #tbl td:nth-child(6)::before { content: "Remaining: "; color: #777; font-size: 12px; font-weight: normal; }
-    #tbl td:nth-child(7)::before { content: "Amount"; }
-    #tbl td:nth-child(4)::before, #tbl td:nth-child(5)::before {
-      display: block; color: #555; font-size: 12px; margin-bottom: 3px;
-    }
-    #tbl td input { width: 100%; text-align: left; }
-
-    /* Totals */
-    .bottom { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-    .totals div { gap: 10px; }
-    .totals input { width: 120px; }
-    .totals select { width: auto; flex: 1; min-width: 0; text-align: left; }
-
-    /* Bank, terms, signature */
-    #bankBox > div { flex-direction: column; align-items: stretch !important; }
-    .foot { flex-direction: column; }
-
-    /* Buttons: Save poori width mein */
-    .actions { display: grid; grid-template-columns: 1fr 1fr; }
-    .actions #saveBtn { grid-column: 1 / -1; }
-    #msg { text-align: center; overflow-wrap: anywhere; }
-  }
-
-  /* ===== PERFORMA: popup + Save ke baad Remaining hide ===== */
-  @media screen and (max-width: 600px) {
-    #tbl.hide-rem td.col-rem { display: none; }
-    .modal { padding: 10px; }
-    .modal .box { padding: 14px; }
-    .modal .btns { flex-direction: column-reverse; }
-    .modal .btns button { width: 100%; }
-    .modal .person { overflow-wrap: anywhere; }
-  }
-</style>
 </body>
 </html>
