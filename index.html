@@ -389,6 +389,7 @@
       <div id="roundRow" class="empty-print"><span>Round Off</span><span id="roundOff">0.00</span></div>
       <div class="grand"><span>Grand Total</span><span id="grand">0.00</span></div>
       <div id="outstandingRow"><span>Outstanding</span><input type="number" id="outstanding" value="" min="0" step="any" placeholder="Optional" oninput="calc()"></div>
+      <div id="advanceRow"><span>Advance Received</span><input type="number" id="advance" value="" min="0" step="any" placeholder="Optional" oninput="calc()"></div>
       <div id="payableRow" class="grand"><span>Total Payable</span><span id="payable">0.00</span></div>
     </div>
   </div>
@@ -476,6 +477,7 @@
 
     document.getElementById('custState').innerHTML += STATES.map(s => '<option>' + s + '</option>').join('');
 
+    calc();
     loadItems();
     loadCustomers();
     refreshInvNo();
@@ -943,6 +945,7 @@
     const type = document.getElementById('taxType').value;
     const transport = r2(Math.max(+document.getElementById('transport').value || 0, 0));     // blank = 0
     const outstanding = r2(Math.max(+document.getElementById('outstanding').value || 0, 0)); // blank = 0
+    const advance = r2(Math.max(+document.getElementById('advance').value || 0, 0));         // blank = 0
     const taxable = Math.max(sub - disc, 0);
     const tax = r2(taxable * pct / 100);
     const exact = r2(taxable + tax + transport);   // transport tax ke baad judta hai
@@ -968,14 +971,19 @@
     // Round Off screen par dikhta hai, lekin print mein hamesha hidden (HTML mein class="empty-print")
     document.getElementById('roundOff').textContent = (roundOff < 0 ? '- ' : '+ ') + fmt(Math.abs(roundOff));
     document.getElementById('grand').textContent = fmt(grand);
-    const payable = r2(grand + outstanding);
+    // Total Payable = Grand Total + Outstanding - Advance
+    const payable = r2(grand + outstanding - advance);
     document.getElementById('payable').textContent = fmt(payable);
-    document.getElementById('payableRow').style.display = outstanding > 0 ? '' : 'none';
+    document.getElementById('payableRow').style.display = (outstanding > 0 || advance > 0) ? '' : 'none';
     // Khali ho to print mein nahi dikhega
     document.getElementById('transportRow').classList.toggle('empty-print', !(transport > 0));
     document.getElementById('outstandingRow').classList.toggle('empty-print', !(outstanding > 0));
-    document.getElementById('words').textContent = inWords(payable);
-    return { sub: sub, disc: disc, dpct: dpct, pct: pct, type: type, tax: tax, grand: grand, round: roundOff, transport: transport, outstanding: outstanding };
+    document.getElementById('advanceRow').classList.toggle('empty-print', !(advance > 0));
+    document.getElementById('words').textContent = inWords(Math.max(payable, 0));
+    return {
+      sub: sub, disc: disc, dpct: dpct, pct: pct, type: type, tax: tax, grand: grand, round: roundOff,
+      transport: transport, outstanding: outstanding, advance: advance, payable: payable
+    };
   }
 
   function fmt(n) {
@@ -1019,6 +1027,7 @@
     if (pin && !/^[1-9]\d{5}$/.test(pin)) { showErr({ message: 'Pincode must be 6 digits' }); return; }
     calcDue();
     const t = calc();
+    if (t.payable < 0) { showErr({ message: 'Advance total amount se zyada hai' }); return; }
     const inv = {
       date: document.getElementById('invDate').value,
       customerName: document.getElementById('custName').value,
@@ -1038,6 +1047,7 @@
       grandTotal: t.grand,          // poore rupaye (rounded)
       transportCharge: t.transport || '',
       outstanding: t.outstanding || '',
+      advance: t.advance || '',
       notes: document.getElementById('notes').value,
       items: lines.map(l => ({
         sku: l.sku, item: l.item, option: l.option, category: l.category, hsn: l.hsn || '',
@@ -1105,12 +1115,9 @@
 
   function resetForm() {
     lines = [];
-    ['custName', 'custPhone', 'custGstin', 'custAddress', 'custState', 'custPin', 'notes'].forEach(id => document.getElementById(id).value = '');
+    ['custName', 'custPhone', 'custGstin', 'custAddress', 'custState', 'custPin', 'notes',
+     'discountPct', 'taxPct', 'transport', 'outstanding', 'advance'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('custMsg').textContent = '';
-    document.getElementById('discountPct').value = '';
-    document.getElementById('transport').value = '';
-    document.getElementById('outstanding').value = '';
-    document.getElementById('taxPct').value = '';
     document.getElementById('payType').value = 'CASH';
     onPayType();
     document.getElementById('msg').textContent = '';
